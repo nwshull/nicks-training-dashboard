@@ -19,7 +19,11 @@ cd nicks-training-dashboard
 ./setup.sh
 ```
 
-The setup script will walk you through everything. Or do it manually:
+The setup script will walk you through everything.
+
+> **Windows users:** `setup.sh` requires a bash shell. Use Git Bash (comes with Git for Windows) or WSL. Alternatively, follow the Manual Setup steps below.
+
+Or do it manually:
 
 ## Manual Setup
 
