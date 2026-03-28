@@ -14,8 +14,8 @@ A personal running analytics dashboard that connects to Strava. Track weekly mil
 ## Quick Setup
 
 ```bash
-git clone <repo-url>
-cd running-dashboard
+git clone https://github.com/nwshull/nicks-training-dashboard.git
+cd nicks-training-dashboard
 ./setup.sh
 ```
 
