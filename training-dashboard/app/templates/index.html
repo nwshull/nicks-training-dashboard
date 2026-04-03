@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Training Intelligence Dashboard</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: #0f172a;
+            color: #e2e8f0;
+            min-height: 100vh;
+        }
+        .container { max-width: 1200px; margin: 0 auto; padding: 2rem; }
+        h1 { font-size: 2rem; margin-bottom: 0.5rem; }
+        .subtitle { color: #94a3b8; margin-bottom: 2rem; }
+
+        /* Upload Section */
+        .upload-card {
+            background: #1e293b;
+            border: 2px dashed #334155;
+            border-radius: 12px;
+            padding: 2rem;
+            text-align: center;
+            margin-bottom: 2rem;
+            transition: border-color 0.2s;
+        }
+        .upload-card:hover { border-color: #3b82f6; }
+        .upload-card.dragover { border-color: #3b82f6; background: #1e3a5f; }
+        .upload-btn {
+            background: #3b82f6;
+            color: white;
+            border: none;
+            padding: 0.75rem 2rem;
+            border-radius: 8px;
+            font-size: 1rem;
+            cursor: pointer;
+            margin-top: 1rem;
+        }
+        .upload-btn:hover { background: #2563eb; }
+        .upload-btn:disabled { background: #475569; cursor: not-allowed; }
+        #upload-status { margin-top: 1rem; color: #94a3b8; }
+        #upload-status.success { color: #4ade80; }
+        #upload-status.error { color: #f87171; }
+
+        /* Grid */
+        .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 1.5rem; margin-bottom: 2rem; }
+        .card {
+            background: #1e293b;
+            border-radius: 12px;
+            padding: 1.5rem;
+        }
+        .card h2 { font-size: 1.1rem; color: #94a3b8; margin-bottom: 1rem; }
+
+        /* Summary Table */
+        table { width: 100%; border-collapse: collapse; }
+        th, td { text-align: left; padding: 0.5rem 0.75rem; }
+        th { color: #64748b; font-weight: 500; font-size: 0.85rem; text-transform: uppercase; border-bottom: 1px solid #334155; }
+        td { border-bottom: 1px solid #1e293b; }
+        tr:hover td { background: #253348; }
+
+        /* Step bars */
+        .step-bar-row { display: flex; align-items: center; gap: 0.75rem; margin-bottom: 0.5rem; }
+        .step-date { width: 90px; font-size: 0.85rem; color: #94a3b8; }
+        .step-bar-bg { flex: 1; height: 24px; background: #334155; border-radius: 4px; overflow: hidden; }
+        .step-bar-fill { height: 100%; background: linear-gradient(90deg, #3b82f6, #8b5cf6); border-radius: 4px; transition: width 0.3s; }
+        .step-count { width: 70px; text-align: right; font-size: 0.85rem; font-variant-numeric: tabular-nums; }
+
+        /* Workout list */
+        .workout-item { display: flex; justify-content: space-between; padding: 0.6rem 0; border-bottom: 1px solid #334155; }
+        .workout-item:last-child { border-bottom: none; }
+        .workout-type { font-weight: 500; }
+        .workout-meta { color: #94a3b8; font-size: 0.85rem; }
+
+        .empty-state { color: #64748b; text-align: center; padding: 2rem; }
+
+        /* Coach */
+        .coach-card { border-left: 3px solid #8b5cf6; }
+        .coach-summary { font-size: 1.05rem; margin-bottom: 1rem; line-height: 1.5; }
+        .coach-section { margin-bottom: 1rem; }
+        .coach-section h3 { font-size: 0.9rem; color: #8b5cf6; text-transform: uppercase; margin-bottom: 0.5rem; }
+        .coach-section li { margin-bottom: 0.4rem; padding-left: 0.5rem; line-height: 1.4; }
+        .coach-section ul { list-style: none; padding: 0; }
+        .coach-section li::before { content: ""; display: inline-block; width: 6px; height: 6px; border-radius: 50%; margin-right: 0.6rem; vertical-align: middle; }
+        .highlight-dot::before { background: #3b82f6 !important; }
+        .rec-dot::before { background: #4ade80 !important; }
+        .risk-dot::before { background: #f87171 !important; }
+        .coach-loading { display: flex; align-items: center; justify-content: center; gap: 0.75rem; padding: 2rem; color: #94a3b8; }
+        .badge {
+            display: inline-block; background: #334155; color: #e2e8f0;
+            padding: 0.2rem 0.6rem; border-radius: 99px; font-size: 0.8rem; margin-right: 0.5rem;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Training Intelligence Dashboard</h1>
+        <p class="subtitle">Import your Apple Health export to get started</p>
+
+        <div class="upload-card" id="drop-zone">
+            <p>Drag & drop your <strong>export.xml</strong> here, or click to browse</p>
+            <input type="file" id="file-input" accept=".xml" hidden>
+            <button class="upload-btn" id="browse-btn">Browse Files</button>
+            <div id="upload-status"></div>
+        </div>
+
+        <div class="grid">
+            <div class="card">
+                <h2>Workout Summary</h2>
+                <div id="workout-summary"><div class="empty-state">No data yet</div></div>
+            </div>
+            <div class="card">
+                <h2>Recent Workouts</h2>
+                <div id="recent-workouts"><div class="empty-state">No data yet</div></div>
+            </div>
+        </div>
+
+        <div class="card" style="margin-bottom: 2rem;">
+            <h2>Daily Steps (Last 14 Days)</h2>
+            <div id="daily-steps"><div class="empty-state">No data yet</div></div>
+        </div>
+
+        <div class="card coach-card" style="margin-bottom: 2rem;">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+                <h2 style="margin-bottom: 0;">AI Coach Insights</h2>
+                <button class="upload-btn" id="coach-btn" style="margin-top: 0; padding: 0.5rem 1.25rem; font-size: 0.9rem;">Analyze My Training</button>
+            </div>
+            <div id="coach-results"><div class="empty-state">Click "Analyze My Training" to get personalized insights from Claude</div></div>
+        </div>
+    </div>
+
+    <script>
+        const dropZone = document.getElementById('drop-zone');
+        const fileInput = document.getElementById('file-input');
+        const browseBtn = document.getElementById('browse-btn');
+        const status = document.getElementById('upload-status');
+
+        browseBtn.addEventListener('click', () => fileInput.click());
+        fileInput.addEventListener('change', (e) => { if (e.target.files[0]) uploadFile(e.target.files[0]); });
+
+        dropZone.addEventListener('dragover', (e) => { e.preventDefault(); dropZone.classList.add('dragover'); });
+        dropZone.addEventListener('dragleave', () => dropZone.classList.remove('dragover'));
+        dropZone.addEventListener('drop', (e) => {
+            e.preventDefault();
+            dropZone.classList.remove('dragover');
+            if (e.dataTransfer.files[0]) uploadFile(e.dataTransfer.files[0]);
+        });
+
+        async function uploadFile(file) {
+            status.className = '';
+            status.textContent = `Uploading ${file.name} (${(file.size / 1024 / 1024).toFixed(1)} MB)... This may take a minute.`;
+            browseBtn.disabled = true;
+
+            const form = new FormData();
+            form.append('file', file);
+
+            try {
+                const res = await fetch('/api/upload', { method: 'POST', body: form });
+                const data = await res.json();
+                if (!res.ok) throw new Error(data.error);
+                status.className = 'success';
+                status.textContent = `Imported ${data.workouts_imported} workouts and ${data.steps_imported} step records.`;
+                loadDashboard();
+            } catch (err) {
+                status.className = 'error';
+                status.textContent = `Error: ${err.message}`;
+            } finally {
+                browseBtn.disabled = false;
+            }
+        }
+
+        async function loadDashboard() {
+            // Workout summary
+            try {
+                const res = await fetch('/api/workouts/summary');
+                const data = await res.json();
+                if (data.length > 0) {
+                    document.getElementById('workout-summary').innerHTML = `
+                        <table>
+                            <thead><tr><th>Type</th><th>Count</th><th>Hours</th><th>Distance (km)</th><th>Calories</th></tr></thead>
+                            <tbody>${data.map(r => `
+                                <tr>
+                                    <td>${r.workout_type}</td>
+                                    <td>${r.count}</td>
+                                    <td>${r.total_minutes ? (r.total_minutes / 60).toFixed(1) : '—'}</td>
+                                    <td>${r.total_distance_km || '—'}</td>
+                                    <td>${r.total_calories || '—'}</td>
+                                </tr>`).join('')}
+                            </tbody>
+                        </table>`;
+                }
+            } catch (e) { console.error(e); }
+
+            // Recent workouts
+            try {
+                const res = await fetch('/api/workouts?limit=10');
+                const data = await res.json();
+                if (data.length > 0) {
+                    document.getElementById('recent-workouts').innerHTML = data.map(w => `
+                        <div class="workout-item">
+                            <div>
+                                <span class="workout-type">${w.workout_type}</span>
+                                <div class="workout-meta">${new Date(w.start_date).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })}</div>
+                            </div>
+                            <div style="text-align: right">
+                                ${w.duration_minutes ? `<span class="badge">${Math.round(w.duration_minutes)} min</span>` : ''}
+                                ${w.total_distance_km ? `<span class="badge">${w.total_distance_km.toFixed(1)} km</span>` : ''}
+                            </div>
+                        </div>`).join('');
+                }
+            } catch (e) { console.error(e); }
+
+            // Daily steps
+            try {
+                const res = await fetch('/api/steps/daily?limit=14');
+                const data = await res.json();
+                if (data.length > 0) {
+                    const maxSteps = Math.max(...data.map(d => d.total_steps));
+                    document.getElementById('daily-steps').innerHTML = data.reverse().map(d => `
+                        <div class="step-bar-row">
+                            <span class="step-date">${new Date(d.date + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}</span>
+                            <div class="step-bar-bg">
+                                <div class="step-bar-fill" style="width: ${(d.total_steps / maxSteps * 100).toFixed(1)}%"></div>
+                            </div>
+                            <span class="step-count">${d.total_steps.toLocaleString()}</span>
+                        </div>`).join('');
+                }
+            } catch (e) { console.error(e); }
+        }
+
+        loadDashboard();
+
+        // Coach
+        const coachBtn = document.getElementById('coach-btn');
+        const coachResults = document.getElementById('coach-results');
+
+        coachBtn.addEventListener('click', async () => {
+            coachBtn.disabled = true;
+            coachResults.innerHTML = '<div class="coach-loading">Analyzing your training data...</div>';
+
+            try {
+                const res = await fetch('/api/coach', { method: 'POST' });
+                const data = await res.json();
+                if (!res.ok) throw new Error(data.error);
+                if (data.error) throw new Error(data.error);
+
+                let html = '';
+                if (data.summary) html += `<div class="coach-summary">${data.summary}</div>`;
+
+                if (data.highlights && data.highlights.length) {
+                    html += `<div class="coach-section"><h3>Highlights</h3><ul>${data.highlights.map(h =>
+                        `<li class="highlight-dot">${h}</li>`).join('')}</ul></div>`;
+                }
+                if (data.recommendations && data.recommendations.length) {
+                    html += `<div class="coach-section"><h3>Recommendations</h3><ul>${data.recommendations.map(r =>
+                        `<li class="rec-dot">${r}</li>`).join('')}</ul></div>`;
+                }
+                if (data.risk_flags && data.risk_flags.length) {
+                    html += `<div class="coach-section"><h3>Risk Flags</h3><ul>${data.risk_flags.map(r =>
+                        `<li class="risk-dot">${r}</li>`).join('')}</ul></div>`;
+                }
+
+                coachResults.innerHTML = html || '<div class="empty-state">No insights available</div>';
+            } catch (err) {
+                coachResults.innerHTML = `<div class="empty-state" style="color: #f87171;">${err.message}</div>`;
+            } finally {
+                coachBtn.disabled = false;
+            }
+        });
+    </script>
+</body>
+</html>
